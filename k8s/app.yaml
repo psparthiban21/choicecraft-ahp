@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: cloud-vendor-ahp:local
+          image: choicecraft-ahp:local
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT

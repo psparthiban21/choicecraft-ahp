@@ -8,6 +8,9 @@
   --forest-2: #1d5a49;
   --mint: #ccebdc;
   --lime: #d9ee85;
+  --lavender: #e8e3ff;
+  --peach: #ffe4cf;
+  --sky: #d9efff;
   --amber: #f0b76a;
   --red: #c95b55;
   --shadow: 0 12px 32px rgba(31, 52, 43, 0.08);
@@ -32,7 +35,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 90% 0%, rgba(217, 238, 133, 0.22), transparent 26rem), var(--paper);
+    radial-gradient(circle at 88% 2%, rgba(232, 227, 255, 0.75), transparent 26rem),
+    radial-gradient(circle at 68% 28%, rgba(217, 238, 133, 0.2), transparent 22rem), var(--paper);
 }
 
 button,
@@ -57,7 +61,7 @@ button {
   top: 0;
   height: 100vh;
   padding: 24px 18px;
-  background: var(--forest);
+  background: linear-gradient(165deg, #123d32 0%, #173f48 55%, #253750 100%);
   color: white;
   overflow-y: auto;
 }
@@ -75,7 +79,7 @@ button {
   height: 38px;
   place-items: center;
   border-radius: 12px;
-  background: var(--lime);
+  background: linear-gradient(135deg, var(--lime), #b9e6d0);
   color: var(--forest);
   font-weight: 900;
 }
@@ -139,6 +143,43 @@ button {
   background: transparent;
   color: var(--lime);
   font-weight: 700;
+}
+
+.sidebar-create {
+  display: grid;
+  gap: 10px;
+  margin: -4px 0 18px;
+  padding: 14px;
+  border: 1px solid rgba(217, 238, 133, 0.3);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-create label {
+  color: #d7e5df;
+  font-size: 0.75rem;
+}
+
+.sidebar-create input {
+  margin-top: 7px;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.sidebar-create div {
+  display: flex;
+  gap: 8px;
+}
+
+.sidebar-create .btn {
+  flex: 1;
+  padding: 8px 10px;
+}
+
+.btn.ghost {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: transparent;
+  color: white;
 }
 
 .workspace {
@@ -321,6 +362,16 @@ textarea {
   color: var(--forest);
 }
 
+.btn.lime {
+  background: var(--lime);
+  color: var(--forest);
+  box-shadow: 0 8px 18px rgba(100, 125, 44, 0.16);
+}
+
+.btn.lime:hover {
+  background: #e5f39e;
+}
+
 .btn:disabled {
   cursor: not-allowed;
   opacity: 0.52;
@@ -346,6 +397,93 @@ textarea {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 1.5rem;
   font-weight: 500;
+}
+
+.decision-card {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(232, 227, 255, 0.38)), var(--surface);
+}
+
+.template-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+  align-items: center;
+  gap: 28px;
+  padding: 28px;
+  border: 1px solid #d9d4f0;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(217, 238, 133, 0.65), transparent 16rem),
+    linear-gradient(135deg, var(--lavender), #f7f4ff 55%, #f2f8ef);
+  box-shadow: var(--shadow);
+}
+
+.template-hero h3 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2rem;
+  font-weight: 500;
+}
+
+.template-hero p:not(.eyebrow) {
+  color: #56625d;
+  line-height: 1.6;
+}
+
+.template-actions {
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.template-actions .btn {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.criteria-table {
+  padding: 8px 22px;
+}
+
+.criterion-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  align-items: center;
+  gap: 22px;
+  padding: 16px 0;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.criterion-row:last-of-type {
+  border-bottom: 0;
+}
+
+.criterion-name {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 850;
+}
+
+.criterion-description {
+  margin: 2px 0 0;
+  padding-top: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+
+.tag.good {
+  background: var(--mint);
+}
+
+.tag.warn {
+  background: var(--peach);
+  color: #794b2b;
 }
 
 .vendor-card header,
@@ -551,7 +689,8 @@ textarea {
   }
 
   .grid.three,
-  .grid.two {
+  .grid.two,
+  .template-hero {
     grid-template-columns: 1fr;
   }
 
@@ -563,7 +702,8 @@ textarea {
 @media (max-width: 620px) {
   .form-row,
   .score-row,
-  .result-row {
+  .result-row,
+  .criterion-row {
     grid-template-columns: 1fr;
   }
 

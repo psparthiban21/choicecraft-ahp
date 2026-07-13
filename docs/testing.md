@@ -1,41 +1,37 @@
 # Testing and QA
 
-## Test layers
+## Automated layers
 
-| Layer                 | Current coverage                                                         |
-| --------------------- | ------------------------------------------------------------------------ |
-| Domain unit tests     | Matrix construction, weights, consistency, gates, scores and sensitivity |
-| API integration tests | Health, readiness, CRUD, validation, calculation and model allow-list    |
-| Static quality        | ESLint and Prettier                                                      |
-| Supply chain          | npm audit and Dependabot                                                 |
-| Packaging             | Production Docker image build in CI                                      |
-| Smoke test            | Health, readiness and evaluation-list endpoints                          |
+| Layer           | Coverage                                                                |
+| --------------- | ----------------------------------------------------------------------- |
+| Domain tests    | Matrices, weights, consistency, constraints, scoring and sensitivity    |
+| Template tests  | Recommendation, template application and direct-weight conversion       |
+| API integration | Health, readiness, CRUD, alternatives, calculation and model allow-list |
+| Static quality  | ESLint and Prettier                                                     |
+| Supply chain    | npm audit and Dependabot                                                |
+| Packaging       | Production container build                                              |
+| Runtime         | k3d rollout, probes and ingress smoke test                              |
 
 ## Commands
 
 ```bash
-npm run lint
-npm run format
-npm run test:ci
 npm run quality
 npm audit --audit-level=high
 npm run docker:build
-BASE_URL=http://localhost:3000 sh scripts/smoke-test.sh
+BASE_URL=http://localhost:8080 sh scripts/smoke-test.sh
 ```
 
-## Manual acceptance test
+## Manual generic-AHP acceptance test
 
-1. Open the seeded demonstration evaluation.
-2. Confirm three vendor cards are displayed.
-3. Clear a mandatory gate and calculate; confirm the vendor is disqualified.
-4. Restore the gate and modify at least one score.
-5. Change a pairwise judgment and calculate.
-6. Confirm the criteria weights total 100%.
-7. Confirm the consistency ratio is displayed and status changes when necessary.
-8. Restart the app with PostgreSQL and confirm changes persist.
-9. With an API key configured, run research and confirm sources and pending-review status.
-10. Confirm the browser never receives `OPENAI_API_KEY`.
+1. Open the seeded Family car purchase decision.
+2. Confirm Maruti Suzuki, Hyundai and Honda appear as alternatives.
+3. Confirm the Car purchase template contains seven criteria totaling 100%.
+4. Change weight dropdowns and apply; confirm consistency remains near zero.
+5. Clear one mandatory constraint and calculate; confirm that alternative is ineligible.
+6. Restore the constraint, change a score and recalculate.
+7. Confirm criteria weights total 100% and sensitivity leaders appear.
+8. Enter a software-selection objective and confirm the software template is recommended.
+9. Restart with PostgreSQL and confirm data persists.
+10. With an API key configured, research an alternative and confirm sources and pending-review status.
 
-## Release gate
-
-A change is releasable when `npm run quality`, `npm audit --audit-level=high`, the Docker build and the manual acceptance test pass. Changes to `src/domain/ahp.js` require new or updated known-answer tests.
+Changes to AHP mathematics or templates require corresponding known-answer tests.

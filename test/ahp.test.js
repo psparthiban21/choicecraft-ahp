@@ -4,10 +4,10 @@ import {
   AhpValidationError,
   buildPairwiseMatrix,
   calculatePriorities,
-  rankVendors,
+  rankAlternatives,
   sensitivityScenarios,
 } from "../src/domain/ahp.js";
-import { createEvaluation, createVendor } from "../src/domain/evaluation.js";
+import { createAlternative, createEvaluation } from "../src/domain/evaluation.js";
 
 test("calculates equal priorities for an equal comparison matrix", () => {
   const result = calculatePriorities([
@@ -57,7 +57,7 @@ test("builds reciprocal values and rejects missing comparisons", () => {
   );
 });
 
-test("ranks qualified vendors and disqualifies failed mandatory gates", () => {
+test("ranks eligible alternatives and disqualifies failed mandatory gates", () => {
   const evaluation = createEvaluation({
     criteria: [
       { id: "quality", name: "Quality" },
@@ -66,16 +66,16 @@ test("ranks qualified vendors and disqualifies failed mandatory gates", () => {
     comparisons: { "quality:cost": 2 },
     gates: [{ id: "legal", name: "Legal", required: true }],
   });
-  const alpha = createVendor({ name: "Alpha" }, evaluation);
-  const beta = createVendor({ name: "Beta" }, evaluation);
+  const alpha = createAlternative({ name: "Alpha" }, evaluation);
+  const beta = createAlternative({ name: "Beta" }, evaluation);
   alpha.gateResults.legal = true;
   beta.gateResults.legal = false;
   alpha.scores = { quality: 80, cost: 70 };
   beta.scores = { quality: 100, cost: 100 };
-  evaluation.vendors = [alpha, beta];
+  evaluation.alternatives = [alpha, beta];
 
-  const result = rankVendors(evaluation);
-  assert.equal(result.results[0].vendorName, "Alpha");
+  const result = rankAlternatives(evaluation);
+  assert.equal(result.results[0].alternativeName, "Alpha");
   assert.equal(result.results[0].qualified, true);
   assert.equal(result.results[1].qualified, false);
   assert.deepEqual(result.results[1].failedGates, ["Legal"]);
@@ -86,15 +86,15 @@ test("ranks qualified vendors and disqualifies failed mandatory gates", () => {
   assert.equal(scenarios[0].leader, "Alpha");
 });
 
-test("rejects vendor scores outside the approved 0 to 100 range", () => {
+test("rejects alternative scores outside the approved 0 to 100 range", () => {
   const evaluation = createEvaluation({
     criteria: [{ id: "quality", name: "Quality" }],
     gates: [],
   });
-  const vendor = createVendor({ name: "Invalid" }, evaluation);
-  vendor.scores.quality = 101;
-  evaluation.vendors = [vendor];
-  assert.throws(() => rankVendors(evaluation), AhpValidationError);
+  const alternative = createAlternative({ name: "Invalid" }, evaluation);
+  alternative.scores.quality = 101;
+  evaluation.alternatives = [alternative];
+  assert.throws(() => rankAlternatives(evaluation), AhpValidationError);
 });
 
 test("returns no sensitivity scenarios for a single criterion", () => {
@@ -102,6 +102,6 @@ test("returns no sensitivity scenarios for a single criterion", () => {
     criteria: [{ id: "quality", name: "Quality" }],
     gates: [],
   });
-  const result = rankVendors(evaluation);
+  const result = rankAlternatives(evaluation);
   assert.deepEqual(sensitivityScenarios(evaluation, result), []);
 });

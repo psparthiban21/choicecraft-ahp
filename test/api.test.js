@@ -16,11 +16,11 @@ function fixture() {
   });
   const researchService = {
     enabled: true,
-    async research({ vendor, model }) {
+    async research({ alternative, model }) {
       return {
         id: "response-1",
-        vendorId: vendor.id,
-        vendorName: vendor.name,
+        alternativeId: alternative.id,
+        alternativeName: alternative.name,
         model,
         summary: "Evidence brief",
         sources: [{ title: "Source", url: "https://example.com" }],
@@ -50,53 +50,81 @@ test("lists, creates, retrieves and updates evaluations", async () => {
   const { app } = fixture();
   const list = await request(app).get("/api/evaluations").expect(200);
   assert.equal(list.body.length, 1);
-  assert.equal(list.body[0].vendorCount, 3);
+  assert.equal(list.body[0].alternativeCount, 3);
 
   const created = await request(app)
     .post("/api/evaluations")
-    .send({ name: "New procurement", objective: "Choose a vendor" })
+    .send({ name: "New decision", objective: "Choose a family car" })
     .expect(201);
-  assert.equal(created.body.name, "New procurement");
+  assert.equal(created.body.name, "New decision");
 
   await request(app).get(`/api/evaluations/${created.body.id}`).expect(200);
   const updated = await request(app)
     .put(`/api/evaluations/${created.body.id}`)
-    .send({ ...created.body, name: "Updated procurement", id: "cannot-change" })
+    .send({ ...created.body, name: "Updated decision", id: "cannot-change" })
     .expect(200);
-  assert.equal(updated.body.name, "Updated procurement");
+  assert.equal(updated.body.name, "Updated decision");
   assert.equal(updated.body.id, created.body.id);
 
   await request(app).get("/api/evaluations/00000000-0000-0000-0000-000000000000").expect(404);
 });
 
-test("adds a vendor and calculates a deterministic ranking", async () => {
+test("adds an alternative and calculates a deterministic ranking", async () => {
   const { app, evaluation } = fixture();
-  const vendor = await request(app)
-    .post(`/api/evaluations/${evaluation.id}/vendors`)
-    .send({ name: "Fourth Cloud", website: "https://example.com", details: "Candidate" })
+  const alternative = await request(app)
+    .post(`/api/evaluations/${evaluation.id}/alternatives`)
+    .send({ name: "Toyota", website: "https://example.com", details: "Candidate" })
     .expect(201);
-  assert.equal(vendor.body.name, "Fourth Cloud");
+  assert.equal(alternative.body.name, "Toyota");
 
   const result = await request(app).post(`/api/evaluations/${evaluation.id}/calculate`).expect(200);
   assert.equal(result.body.results.length, 4);
   assert.equal(result.body.isConsistent, true);
-  assert.equal(result.body.results[0].vendorName, "Northstar Cloud");
+  assert.equal(result.body.results[0].alternativeName, "Maruti Suzuki");
 });
 
 test("runs AI research only through an allow-listed model profile", async () => {
   const { app, evaluation } = fixture();
-  const vendorId = evaluation.vendors[0].id;
+  const alternativeId = evaluation.alternatives[0].id;
   const result = await request(app)
     .post(`/api/evaluations/${evaluation.id}/research`)
-    .send({ vendorId, profileId: "balanced" })
+    .send({ alternativeId, profileId: "balanced" })
     .expect(201);
   assert.equal(result.body.model, "balanced-test");
   assert.equal(result.body.status, "pending-review");
 
   await request(app)
     .post(`/api/evaluations/${evaluation.id}/research`)
-    .send({ vendorId, profileId: "unapproved-model" })
+    .send({ alternativeId, profileId: "unapproved-model" })
     .expect(400);
+});
+
+test("recommends and applies a generic decision template with direct weights", async () => {
+  const { app, evaluation } = fixture();
+  const templates = await request(app).get("/api/templates").expect(200);
+  assert.ok(templates.body.some((template) => template.id === "car-purchase"));
+
+  const recommendation = await request(app)
+    .get("/api/templates/recommend")
+    .query({ objective: "Should I buy a Maruti, Hyundai or Honda car?" })
+    .expect(200);
+  assert.equal(recommendation.body.id, "car-purchase");
+
+  const applied = await request(app)
+    .post(`/api/evaluations/${evaluation.id}/template`)
+    .send({ templateId: "general" })
+    .expect(200);
+  assert.equal(applied.body.criteria.length, 4);
+  assert.equal(applied.body.alternatives[0].scores.benefit, 50);
+
+  const weighted = await request(app)
+    .post(`/api/evaluations/${evaluation.id}/weights`)
+    .send({ weights: { benefit: 40, cost: 30, fit: 20, risk: 10 } })
+    .expect(200);
+  assert.equal(weighted.body.criteria[0].suggestedWeight, 40);
+
+  const result = await request(app).post(`/api/evaluations/${evaluation.id}/calculate`).expect(200);
+  assert.ok(result.body.consistencyRatio < 0.0001);
 });
 
 test("returns validation and domain errors without leaking internals", async () => {

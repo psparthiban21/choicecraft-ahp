@@ -1,70 +1,56 @@
-import { createEvaluation, createVendor } from "./domain/evaluation.js";
+import { applyTemplate, createAlternative, createEvaluation } from "./domain/evaluation.js";
+import { getTemplate } from "./domain/templates.js";
 
 export function createDemoEvaluation() {
-  const evaluation = createEvaluation({
-    name: "Customer platform cloud procurement",
-    objective:
-      "Select a resilient public cloud for a customer-facing platform while protecting regulated data and controlling five-year total cost.",
-  });
+  const evaluation = applyTemplate(
+    createEvaluation({
+      name: "Family car purchase",
+      objective:
+        "Choose the best car brand for a family: Maruti Suzuki, Hyundai or Honda, with a focus on safety, ownership value and long-term reliability.",
+    }),
+    getTemplate("car-purchase"),
+  );
 
-  const vendors = [
-    createVendor(
+  const alternatives = [
+    createAlternative(
       {
-        name: "Northstar Cloud",
-        website: "https://example.com/northstar",
-        details: "Strong security controls and multi-region architecture.",
+        name: "Maruti Suzuki",
+        website: "https://www.marutisuzuki.com/",
+        details: "Broad service network, strong resale demand and competitive ownership cost.",
       },
       evaluation,
     ),
-    createVendor(
+    createAlternative(
       {
-        name: "BluePeak Compute",
-        website: "https://example.com/bluepeak",
-        details: "Competitive pricing and responsive enterprise support.",
+        name: "Hyundai",
+        website: "https://www.hyundai.com/in/en",
+        details: "Strong feature packages, broad model choice and good cabin comfort.",
       },
       evaluation,
     ),
-    createVendor(
+    createAlternative(
       {
-        name: "Cirrus Systems",
-        website: "https://example.com/cirrus",
-        details: "Portable platform with a smaller regional footprint.",
+        name: "Honda",
+        website: "https://www.hondacarindia.com/",
+        details: "Known for refined engines, reliability and comfortable driving dynamics.",
       },
       evaluation,
     ),
   ];
 
   const demoScores = [
-    [92, 86, 91, 68, 84, 72],
-    [80, 83, 85, 91, 90, 78],
-    [76, 79, 74, 82, 73, 94],
+    [76, 92, 85, 91, 78, 96, 94],
+    [84, 80, 82, 79, 91, 84, 82],
+    [86, 76, 92, 75, 88, 75, 78],
   ];
-  vendors.forEach((vendor, vendorIndex) => {
+  alternatives.forEach((alternative, alternativeIndex) => {
     evaluation.gates.forEach((gate) => {
-      vendor.gateResults[gate.id] = true;
+      alternative.gateResults[gate.id] = true;
     });
     evaluation.criteria.forEach((criterion, criterionIndex) => {
-      vendor.scores[criterion.id] = demoScores[vendorIndex][criterionIndex];
+      alternative.scores[criterion.id] = demoScores[alternativeIndex][criterionIndex];
     });
   });
-  evaluation.vendors = vendors;
-
-  evaluation.comparisons = {
-    "security:technical": 2,
-    "security:reliability": 2,
-    "security:commercial": 3,
-    "security:operations": 4,
-    "security:portability": 4,
-    "technical:reliability": 1,
-    "technical:commercial": 2,
-    "technical:operations": 3,
-    "technical:portability": 3,
-    "reliability:commercial": 2,
-    "reliability:operations": 3,
-    "reliability:portability": 3,
-    "commercial:operations": 2,
-    "commercial:portability": 2,
-    "operations:portability": 1,
-  };
+  evaluation.alternatives = alternatives;
   return evaluation;
 }

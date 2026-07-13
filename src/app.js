@@ -3,8 +3,14 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import helmet from "helmet";
 import { z } from "zod";
-import { AhpValidationError, rankVendors, sensitivityScenarios } from "./domain/ahp.js";
-import { createEvaluation, createVendor } from "./domain/evaluation.js";
+import { AhpValidationError, rankAlternatives, sensitivityScenarios } from "./domain/ahp.js";
+import { applyTemplate, createAlternative, createEvaluation } from "./domain/evaluation.js";
+import {
+  comparisonsFromWeights,
+  DECISION_TEMPLATES,
+  getTemplate,
+  recommendTemplate,
+} from "./domain/templates.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDirectory = path.resolve(__dirname, "../public");
@@ -14,7 +20,7 @@ const createEvaluationSchema = z.object({
   objective: z.string().trim().max(2000).optional(),
 });
 
-const vendorSchema = z.object({
+const alternativeSchema = z.object({
   name: z.string().trim().min(1).max(160),
   website: z
     .union([
@@ -34,9 +40,12 @@ const vendorSchema = z.object({
 });
 
 const researchSchema = z.object({
-  vendorId: z.string().min(1),
+  alternativeId: z.string().min(1),
   profileId: z.string().min(1),
 });
+
+const templateSchema = z.object({ templateId: z.string().min(1) });
+const directWeightsSchema = z.object({ weights: z.record(z.number().positive().max(100)) });
 
 function asyncRoute(handler) {
   return (request, response, next) => Promise.resolve(handler(request, response, next)).catch(next);
@@ -76,20 +85,29 @@ export function createApp({ repository, researchService, config }) {
     });
   });
 
+  app.get("/api/templates", (_request, response) => response.json(DECISION_TEMPLATES));
+
   app.get(
     "/api/evaluations",
     asyncRoute(async (_request, response) => {
       const evaluations = await repository.list();
       response.json(
-        evaluations.map(({ id, name, objective, status, vendors, updatedAt }) => ({
+        evaluations.map(({ id, name, objective, status, alternatives = [], updatedAt }) => ({
           id,
           name,
           objective,
           status,
-          vendorCount: vendors.length,
+          alternativeCount: alternatives.length,
           updatedAt,
         })),
       );
+    }),
+  );
+
+  app.get(
+    "/api/templates/recommend",
+    asyncRoute(async (request, response) => {
+      response.json(recommendTemplate(String(request.query.objective ?? "")));
     }),
   );
 
@@ -127,15 +145,47 @@ export function createApp({ repository, researchService, config }) {
   );
 
   app.post(
-    "/api/evaluations/:id/vendors",
+    "/api/evaluations/:id/alternatives",
     asyncRoute(async (request, response) => {
       const evaluation = await repository.get(request.params.id);
       if (!evaluation) return response.status(404).json({ error: "Evaluation not found." });
-      const input = vendorSchema.parse(request.body);
-      const vendor = createVendor(input, evaluation);
-      evaluation.vendors.push(vendor);
+      const input = alternativeSchema.parse(request.body);
+      const alternative = createAlternative(input, evaluation);
+      evaluation.alternatives.push(alternative);
       await repository.save(evaluation);
-      return response.status(201).json(vendor);
+      return response.status(201).json(alternative);
+    }),
+  );
+
+  app.post(
+    "/api/evaluations/:id/template",
+    asyncRoute(async (request, response) => {
+      const evaluation = await repository.get(request.params.id);
+      if (!evaluation) return response.status(404).json({ error: "Evaluation not found." });
+      const { templateId } = templateSchema.parse(request.body);
+      const template = getTemplate(templateId);
+      if (!template) return response.status(400).json({ error: "Unknown decision template." });
+      return response.json(await repository.save(applyTemplate(evaluation, template)));
+    }),
+  );
+
+  app.post(
+    "/api/evaluations/:id/weights",
+    asyncRoute(async (request, response) => {
+      const evaluation = await repository.get(request.params.id);
+      if (!evaluation) return response.status(404).json({ error: "Evaluation not found." });
+      const { weights } = directWeightsSchema.parse(request.body);
+      const missing = evaluation.criteria.find((criterion) => !weights[criterion.id]);
+      if (missing)
+        return response.status(400).json({ error: `Weight required for ${missing.name}.` });
+      const total = evaluation.criteria.reduce((sum, criterion) => sum + weights[criterion.id], 0);
+      evaluation.criteria = evaluation.criteria.map((criterion) => ({
+        ...criterion,
+        suggestedWeight: Number(((weights[criterion.id] / total) * 100).toFixed(2)),
+      }));
+      evaluation.comparisons = comparisonsFromWeights(evaluation.criteria);
+      evaluation.result = null;
+      return response.json(await repository.save(evaluation));
     }),
   );
 
@@ -144,7 +194,7 @@ export function createApp({ repository, researchService, config }) {
     asyncRoute(async (request, response) => {
       const evaluation = await repository.get(request.params.id);
       if (!evaluation) return response.status(404).json({ error: "Evaluation not found." });
-      const result = rankVendors(evaluation);
+      const result = rankAlternatives(evaluation);
       result.sensitivity = sensitivityScenarios(evaluation, result);
       evaluation.result = result;
       evaluation.status = result.isConsistent ? "evaluated" : "review-required";
@@ -159,11 +209,15 @@ export function createApp({ repository, researchService, config }) {
       const evaluation = await repository.get(request.params.id);
       if (!evaluation) return response.status(404).json({ error: "Evaluation not found." });
       const input = researchSchema.parse(request.body);
-      const vendor = evaluation.vendors.find((item) => item.id === input.vendorId);
-      if (!vendor) return response.status(404).json({ error: "Vendor not found." });
+      const alternative = evaluation.alternatives.find((item) => item.id === input.alternativeId);
+      if (!alternative) return response.status(404).json({ error: "Alternative not found." });
       const profile = config.modelProfiles.find((item) => item.id === input.profileId);
       if (!profile) return response.status(400).json({ error: "Unknown model profile." });
-      const research = await researchService.research({ evaluation, vendor, model: profile.model });
+      const research = await researchService.research({
+        evaluation,
+        alternative,
+        model: profile.model,
+      });
       evaluation.research.unshift(research);
       await repository.save(evaluation);
       return response.status(201).json(research);

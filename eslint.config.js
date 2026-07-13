@@ -15,6 +15,7 @@ export default [
         clearTimeout: "readonly",
         console: "readonly",
         document: "readonly",
+        encodeURIComponent: "readonly",
         fetch: "readonly",
         FormData: "readonly",
         HTMLElement: "readonly",

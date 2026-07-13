@@ -74,29 +74,29 @@ export function calculatePriorities(matrix) {
   };
 }
 
-export function rankVendors(evaluation) {
+export function rankAlternatives(evaluation) {
   const matrix = buildPairwiseMatrix(evaluation.criteria, evaluation.comparisons);
   const priorities = calculatePriorities(matrix);
-  const results = evaluation.vendors
-    .map((vendor) => {
+  const results = evaluation.alternatives
+    .map((alternative) => {
       const disqualifyingGates = (evaluation.gates ?? []).filter(
-        (gate) => gate.required && vendor.gateResults?.[gate.id] !== true,
+        (gate) => gate.required && alternative.gateResults?.[gate.id] !== true,
       );
       const qualified = disqualifyingGates.length === 0;
       const weightedScore = qualified
         ? evaluation.criteria.reduce((sum, criterion, index) => {
-            const score = Number(vendor.scores?.[criterion.id] ?? 0);
+            const score = Number(alternative.scores?.[criterion.id] ?? 0);
             if (!Number.isFinite(score) || score < 0 || score > 100) {
               throw new AhpValidationError(
-                `${vendor.name}'s ${criterion.name} score must be between 0 and 100.`,
+                `${alternative.name}'s ${criterion.name} score must be between 0 and 100.`,
               );
             }
             return sum + priorities.weights[index] * score;
           }, 0)
         : 0;
       return {
-        vendorId: vendor.id,
-        vendorName: vendor.name,
+        alternativeId: alternative.id,
+        alternativeName: alternative.name,
         qualified,
         failedGates: disqualifyingGates.map((gate) => gate.name),
         score: weightedScore,
@@ -128,17 +128,17 @@ export function sensitivityScenarios(evaluation, baseResult) {
     const adjusted = weights.map((weight, currentIndex) =>
       currentIndex === index ? increased : (weight / otherTotal) * remainder,
     );
-    const leader = evaluation.vendors
-      .filter((vendor) =>
+    const leader = evaluation.alternatives
+      .filter((alternative) =>
         (evaluation.gates ?? []).every(
-          (gate) => !gate.required || vendor.gateResults?.[gate.id] === true,
+          (gate) => !gate.required || alternative.gateResults?.[gate.id] === true,
         ),
       )
-      .map((vendor) => ({
-        name: vendor.name,
+      .map((alternative) => ({
+        name: alternative.name,
         score: evaluation.criteria.reduce(
           (sum, item, criterionIndex) =>
-            sum + adjusted[criterionIndex] * Number(vendor.scores?.[item.id] ?? 0),
+            sum + adjusted[criterionIndex] * Number(alternative.scores?.[item.id] ?? 0),
           0,
         ),
       }))

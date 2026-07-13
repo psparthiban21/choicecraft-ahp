@@ -25,20 +25,20 @@ export function createOpenAIResearchService(config = {}) {
 
   return {
     enabled,
-    async research({ evaluation, vendor, model }) {
+    async research({ evaluation, alternative, model }) {
       if (!client) {
         throw new Error("OpenAI research is not configured. Set OPENAI_API_KEY on the server.");
       }
       const criteria = evaluation.criteria.map((item) => item.name).join(", ");
-      const prompt = `Research the cloud vendor below for a procurement evaluation.
+      const prompt = `Research the alternative below for an Analytic Hierarchy Process decision.
 
-Vendor: ${vendor.name}
-Website: ${vendor.website || "not supplied"}
-Manager notes: ${vendor.details || "none"}
+Alternative: ${alternative.name}
+Website: ${alternative.website || "not supplied"}
+Decision-maker notes: ${alternative.details || "none"}
 Evaluation objective: ${evaluation.objective}
 Criteria: ${criteria}
 
-Use primary vendor documentation, independent assurance registries, regulators, and recognized standards bodies where possible. Clearly separate verified facts from inference. Identify missing evidence and conflicting claims. Return a concise procurement brief with sections: Executive summary, Evidence by criterion, Risks and gaps, Questions for the vendor. Cite every web-derived material claim.`;
+Use authoritative primary sources and reputable independent evidence where possible. Clearly separate verified facts from inference and opinion. Identify missing evidence and conflicting claims. Return a concise decision brief with sections: Executive summary, Evidence by criterion, Risks and gaps, Questions to resolve. Cite every web-derived material claim.`;
 
       const response = await client.responses.create({
         model,
@@ -48,8 +48,8 @@ Use primary vendor documentation, independent assurance registries, regulators, 
 
       return {
         id: response.id,
-        vendorId: vendor.id,
-        vendorName: vendor.name,
+        alternativeId: alternative.id,
+        alternativeName: alternative.name,
         model,
         summary: response.output_text,
         sources: collectCitations(response),

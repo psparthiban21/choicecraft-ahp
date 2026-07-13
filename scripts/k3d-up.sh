@@ -9,8 +9,8 @@ if ! k3d cluster list "$CLUSTER_NAME" >/dev/null 2>&1; then
   k3d cluster create "$CLUSTER_NAME" --agents 1 --port "8080:80@loadbalancer" --wait
 fi
 
-docker build -t cloud-vendor-ahp:local .
-k3d image import cloud-vendor-ahp:local --cluster "$CLUSTER_NAME"
+docker build -t choicecraft-ahp:local .
+k3d image import choicecraft-ahp:local --cluster "$CLUSTER_NAME"
 
 kubectl apply -f k8s/namespace.yaml
 kubectl -n vendorlens create secret generic vendorlens-secrets \
@@ -24,4 +24,4 @@ kubectl -n vendorlens rollout restart deployment/vendorlens
 kubectl -n vendorlens rollout status deployment/postgres --timeout=120s
 kubectl -n vendorlens rollout status deployment/vendorlens --timeout=120s
 
-echo "VendorLens is ready at http://localhost:8080"
+echo "ChoiceCraft is ready at http://localhost:8080"

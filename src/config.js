@@ -14,7 +14,7 @@ export function loadConfig(env = process.env) {
       {
         id: "balanced",
         label: "Balanced",
-        description: "Routine vendor research",
+        description: "Routine alternative research",
         model: env.OPENAI_MODEL_BALANCED || "gpt-5.6-terra",
       },
       {

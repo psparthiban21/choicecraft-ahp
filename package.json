@@ -1,8 +1,8 @@
 {
-  "name": "cloud-vendor-ahp",
+  "name": "choicecraft-ahp",
   "version": "0.1.0",
   "private": true,
-  "description": "Auditable AHP cloud vendor evaluation with optional OpenAI-assisted research.",
+  "description": "A generic, auditable AHP decision studio with optional OpenAI-assisted research.",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -16,7 +16,7 @@
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "quality": "npm run lint && npm run format && npm run test:ci",
-    "docker:build": "docker build -t cloud-vendor-ahp:local .",
+    "docker:build": "docker build -t choicecraft-ahp:local .",
     "k3d:up": "sh scripts/k3d-up.sh",
     "k3d:down": "sh scripts/k3d-down.sh"
   },
