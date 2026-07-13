@@ -1,0 +1,36 @@
+{
+  "name": "cloud-vendor-ahp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Auditable AHP cloud vendor evaluation with optional OpenAI-assisted research.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test --experimental-test-coverage",
+    "test:ci": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-functions=80 --test-coverage-branches=70 --test-reporter=spec",
+    "lint": "eslint .",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "quality": "npm run lint && npm run format && npm run test:ci",
+    "docker:build": "docker build -t cloud-vendor-ahp:local .",
+    "k3d:up": "sh scripts/k3d-up.sh",
+    "k3d:down": "sh scripts/k3d-down.sh"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "openai": "^5.20.3",
+    "pg": "^8.16.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.35.0",
+    "eslint": "^9.35.0",
+    "prettier": "^3.6.2",
+    "supertest": "^7.1.4"
+  }
+}

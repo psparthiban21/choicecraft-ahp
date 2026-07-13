@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vendorlens
+  labels:
+    app: vendorlens
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vendorlens
+  template:
+    metadata:
+      labels:
+        app: vendorlens
+    spec:
+      containers:
+        - name: app
+          image: cloud-vendor-ahp:local
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PORT
+              value: "3000"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vendorlens-secrets
+                  key: database-url
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: vendorlens-secrets
+                  key: openai-api-key
+                  optional: true
+            - name: OPENAI_MODEL_QUALITY
+              value: gpt-5.6
+            - name: OPENAI_MODEL_BALANCED
+              value: gpt-5.6-terra
+            - name: OPENAI_MODEL_ECONOMY
+              value: gpt-5.6-luna
+          ports:
+            - containerPort: 3000
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vendorlens
+spec:
+  selector:
+    app: vendorlens
+  ports:
+    - port: 80
+      targetPort: 3000
