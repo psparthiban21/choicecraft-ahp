@@ -31,3 +31,17 @@ jobs:
           context: .
           push: false
           tags: choicecraft-ahp:ci
+
+  portable-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install --yes shellcheck
+      - name: Validate POSIX scripts
+        run: |
+          shellcheck scripts/*.sh scripts/lib/*.sh
+          for file in scripts/*.sh scripts/lib/*.sh; do sh -n "$file"; done
+      - name: Validate PowerShell scripts
+        shell: pwsh
+        run: ./scripts/validate-powershell.ps1

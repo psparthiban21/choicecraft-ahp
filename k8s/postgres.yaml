@@ -26,6 +26,17 @@ spec:
       containers:
         - name: postgres
           image: postgres:17-alpine
+          args:
+            - -c
+            - shared_buffers=32MB
+            - -c
+            - effective_cache_size=96MB
+            - -c
+            - work_mem=2MB
+            - -c
+            - maintenance_work_mem=16MB
+            - -c
+            - max_connections=30
           env:
             - name: POSTGRES_DB
               value: ahp
@@ -46,6 +57,13 @@ spec:
               command: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d ahp"]
             initialDelaySeconds: 5
             periodSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
           securityContext:
             allowPrivilegeEscalation: false
           volumeMounts:

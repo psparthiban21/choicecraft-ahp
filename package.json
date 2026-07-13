@@ -17,8 +17,12 @@
     "format:fix": "prettier --write .",
     "quality": "npm run lint && npm run format && npm run test:ci",
     "docker:build": "docker build -t choicecraft-ahp:local .",
+    "install:portable": "sh scripts/install.sh",
     "k3d:up": "sh scripts/k3d-up.sh",
-    "k3d:down": "sh scripts/k3d-down.sh"
+    "k3d:down": "sh scripts/k3d-down.sh",
+    "verify": "sh scripts/verify-install.sh",
+    "backup": "sh scripts/backup.sh",
+    "upgrade": "sh scripts/upgrade.sh"
   },
   "dependencies": {
     "express": "^5.1.0",

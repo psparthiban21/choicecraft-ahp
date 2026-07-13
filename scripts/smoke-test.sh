@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-BASE_URL="${BASE_URL:-http://localhost:3000}"
+BASE_URL="${BASE_URL:-http://localhost:8080}"
 CURL_RETRY="--retry 10 --retry-delay 1 --retry-all-errors"
 
 # shellcheck disable=SC2086
