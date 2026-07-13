@@ -4,7 +4,12 @@ import express from "express";
 import helmet from "helmet";
 import { z } from "zod";
 import { AhpValidationError, rankAlternatives, sensitivityScenarios } from "./domain/ahp.js";
-import { applyTemplate, createAlternative, createEvaluation } from "./domain/evaluation.js";
+import {
+  applyApprovedSetup,
+  applyTemplate,
+  createAlternative,
+  createEvaluation,
+} from "./domain/evaluation.js";
 import {
   comparisonsFromWeights,
   DECISION_TEMPLATES,
@@ -42,6 +47,39 @@ const alternativeSchema = z.object({
 const researchSchema = z.object({
   alternativeId: z.string().min(1),
   profileId: z.string().min(1),
+});
+
+const setupRequestSchema = z.object({ profileId: z.string().min(1) });
+const setupSuggestionRequestSchema = setupRequestSchema.extend({
+  answers: z.record(z.string().trim().max(2000)),
+});
+const applySetupSchema = z.object({
+  alternatives: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(160),
+        website: z.string().trim().max(500).optional().default(""),
+        details: z.string().trim().max(5000).optional().default(""),
+        rationale: z.string().trim().max(5000).optional().default(""),
+      }),
+    )
+    .min(2),
+  criteria: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(100),
+        description: z.string().trim().max(500).optional().default(""),
+        category: z.string().trim().max(100).optional().default("General"),
+        suggestedWeight: z.number().positive().max(100),
+      }),
+    )
+    .min(2),
+  gates: z.array(
+    z.object({
+      name: z.string().trim().min(1).max(160),
+      required: z.boolean().optional().default(true),
+    }),
+  ),
 });
 
 const templateSchema = z.object({ templateId: z.string().min(1) });
@@ -141,6 +179,47 @@ export function createApp({ repository, researchService, config }) {
         createdAt: current.createdAt,
       };
       return response.json(await repository.save(updated));
+    }),
+  );
+
+  app.post(
+    "/api/evaluations/:id/setup/questions",
+    asyncRoute(async (request, response) => {
+      const evaluation = await repository.get(request.params.id);
+      if (!evaluation) return response.status(404).json({ error: "Evaluation not found." });
+      const { profileId } = setupRequestSchema.parse(request.body);
+      const profile = config.modelProfiles.find((item) => item.id === profileId);
+      if (!profile) return response.status(400).json({ error: "Unknown model profile." });
+      return response.json(await researchService.clarify({ evaluation, model: profile.model }));
+    }),
+  );
+
+  app.post(
+    "/api/evaluations/:id/setup/suggestions",
+    asyncRoute(async (request, response) => {
+      const evaluation = await repository.get(request.params.id);
+      if (!evaluation) return response.status(404).json({ error: "Evaluation not found." });
+      const { profileId, answers } = setupSuggestionRequestSchema.parse(request.body);
+      const profile = config.modelProfiles.find((item) => item.id === profileId);
+      if (!profile) return response.status(400).json({ error: "Unknown model profile." });
+      const suggestions = await researchService.suggest({
+        evaluation,
+        answers,
+        model: profile.model,
+      });
+      evaluation.setupDraft = suggestions;
+      await repository.save(evaluation);
+      return response.json(suggestions);
+    }),
+  );
+
+  app.post(
+    "/api/evaluations/:id/setup/apply",
+    asyncRoute(async (request, response) => {
+      const evaluation = await repository.get(request.params.id);
+      if (!evaluation) return response.status(404).json({ error: "Evaluation not found." });
+      const input = applySetupSchema.parse(request.body);
+      return response.json(await repository.save(applyApprovedSetup(evaluation, input)));
     }),
   );
 

@@ -1,6 +1,6 @@
 # ChoiceCraft
 
-ChoiceCraft is a generic, audit-oriented Analytic Hierarchy Process (AHP) decision studio. Describe a decision, choose a suggested criteria template, adjust percentage weights from friendly dropdowns, compare alternatives, and calculate a transparent ranking.
+ChoiceCraft is a generic, audit-oriented Analytic Hierarchy Process (AHP) decision studio. Describe a decision, use an AI-guided setup wizard or curated template, approve editable alternatives and criteria, adjust percentage weights, and calculate a transparent ranking.
 
 Examples include:
 
@@ -10,20 +10,22 @@ Examples include:
 - Where should we locate an office or facility?
 - Which project should receive funding first?
 
-OpenAI-assisted web research is optional. The LLM discovers and summarizes evidence; it never changes constraints, weights, scores or rankings. The AHP engine remains deterministic and independently tested.
+OpenAI-assisted setup and web research are optional. The LLM asks clarification questions and proposes source-backed alternatives, criteria, subcriteria, constraints, weight ranges and scoring guidance. Every proposal remains pending manager approval. The LLM never calculates rankings or silently changes scores; the AHP engine remains deterministic and independently tested.
 
 ## Functional workflow
 
 1. State what you want to decide.
-2. Ask ChoiceCraft to recommend a template from the decision text.
-3. Select and apply suggested criteria.
-4. Adjust suggested percentage weights using dropdowns.
-5. Apply the weights to create a perfectly consistent reciprocal AHP matrix.
-6. Add alternatives and confirm mandatory constraints.
-7. Refine pairwise judgments when required.
+2. Start AI decision setup and choose an administrator-approved model profile.
+3. Answer the clarification questions that affect scope and constraints.
+4. Review source-backed alternatives, criteria, subcriteria, constraints, weight ranges and scoring guidance.
+5. Accept, reject or edit every proposed item and explicitly apply the approved setup.
+6. Adjust percentage weights and refine pairwise judgments when required.
+7. Confirm that at least two alternatives pass all mandatory constraints.
 8. Score each alternative from 0–100 using reviewed evidence.
-9. Calculate the ranking, consistency ratio and sensitivity scenarios.
+9. Calculate the deterministic ranking, consistency ratio and sensitivity scenarios.
 10. Review the result and document the final human decision.
+
+If OpenAI is unavailable, the wizard uses a clearly labelled curated fallback. The existing template library remains available from the Overview screen.
 
 Built-in templates currently cover general decisions, car purchases, software/platform selection, candidate selection and location/site selection. Criteria names and descriptions remain editable.
 
@@ -45,7 +47,7 @@ export OPENAI_API_KEY="your-key"
 npm run dev
 ```
 
-The OpenAI API key remains server-side.
+The OpenAI API key remains server-side. AI outputs are validated against strict structured schemas before the manager-review screen renders them.
 
 ## Docker Compose
 
@@ -91,7 +93,7 @@ npm audit --audit-level=high
 npm run docker:build
 ```
 
-The automated gate enforces ESLint, Prettier, unit and API tests, at least 80% line/function coverage and 70% branch coverage. GitHub Actions also audits dependencies and builds the production image.
+The automated gate enforces ESLint, Prettier, unit and API tests, mocked structured AI responses, fallback behavior, at least 80% line/function coverage and 70% branch coverage. GitHub Actions also audits dependencies and builds the production image.
 
 See [Testing](docs/testing.md), [Architecture](docs/architecture.md), [Security](SECURITY.md), and [Contributing](CONTRIBUTING.md).
 

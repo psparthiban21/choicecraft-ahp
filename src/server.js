@@ -14,7 +14,8 @@ const repository = config.databaseUrl
 await repository.init();
 const existingEvaluations = await repository.list();
 for (const existing of existingEvaluations) {
-  if (!existing.alternatives) await repository.save(normalizeEvaluation(existing));
+  const normalized = normalizeEvaluation(existing);
+  if (JSON.stringify(normalized) !== JSON.stringify(existing)) await repository.save(normalized);
 }
 if (!existingEvaluations.some((evaluation) => evaluation.name === "Family car purchase")) {
   await repository.save(createDemoEvaluation());

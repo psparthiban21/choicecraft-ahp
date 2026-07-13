@@ -7,6 +7,9 @@ const state = {
   tab: "overview",
   saving: false,
   showCreateForm: false,
+  setupQuestions: [],
+  setupAnswers: {},
+  setupProfileId: "quality",
 };
 
 const app = document.querySelector("#app");
@@ -15,6 +18,7 @@ let saveTimer;
 
 const tabs = [
   ["overview", "Overview"],
+  ["setup", "AI decision setup"],
   ["criteria", "Criteria & weights"],
   ["alternatives", "Alternatives"],
   ["judgments", "Pairwise judgments"],
@@ -73,6 +77,8 @@ async function load() {
 
 async function selectEvaluation(id) {
   state.evaluation = await api(`/api/evaluations/${id}`);
+  state.setupQuestions = [];
+  state.setupAnswers = {};
   render();
 }
 
@@ -143,7 +149,7 @@ function render() {
     document.querySelector("#empty-create")?.addEventListener("click", createEvaluation);
     return;
   }
-  const pages = { overview, criteria, alternatives, judgments, scoring, results, research };
+  const pages = { overview, setup, criteria, alternatives, judgments, scoring, results, research };
   renderShell(pages[state.tab]());
   bindPage();
 }
@@ -153,7 +159,7 @@ function overview() {
   const qualified = evaluation.alternatives.filter((alternative) =>
     evaluation.gates.every((gate) => !gate.required || alternative.gateResults?.[gate.id]),
   ).length;
-  return `${pageHeading("Decision canvas", "Start with the choice, not the mathematics", "Describe what you want to decide. ChoiceCraft will recommend an editable criteria template and suggested weights.")}
+  return `${pageHeading("Decision canvas", "Start with the choice, not the mathematics", "Describe what you want to decide. ChoiceCraft can research alternatives, criteria, constraints and weight ranges before AHP begins.")}
     <div class="grid three">
       <article class="card metric"><span class="tag">Alternatives</span><div class="metric-value">${evaluation.alternatives.length}</div><p>${qualified} currently pass all mandatory constraints</p></article>
       <article class="card metric"><span class="tag">Criteria</span><div class="metric-value">${evaluation.criteria.length}</div><p>${(evaluation.criteria.length * (evaluation.criteria.length - 1)) / 2} pairwise judgments required</p></article>
@@ -163,9 +169,89 @@ function overview() {
     <article class="card decision-card">
       <label>Evaluation name<input id="evaluation-name" value="${escapeHtml(evaluation.name)}" maxlength="160" /></label>
       <label>What do you want to decide?<textarea id="evaluation-objective" maxlength="2000" placeholder="Example: Choose the best family car between Maruti Suzuki, Hyundai and Honda">${escapeHtml(evaluation.objective)}</textarea></label>
-      <div class="button-row"><button class="btn secondary" id="recommend-template">Suggest criteria for this decision</button><button class="btn primary" data-tab-jump="criteria">Review criteria & weights</button></div>
-      <p>Changes are saved automatically. Suggestions provide a starting point; you own the final criteria, weights and scores.</p>
+      <div class="button-row"><button class="btn primary" data-tab-jump="setup">Start AI decision setup</button><button class="btn secondary" id="recommend-template">Use curated template instead</button></div>
+      <p>AI suggestions remain pending until you approve them. Only approved inputs enter the deterministic AHP workflow.</p>
     </article>`;
+}
+
+function modelProfileOptions() {
+  return state.config.modelProfiles
+    .map(
+      (profile) =>
+        `<option value="${profile.id}" ${profile.id === state.setupProfileId ? "selected" : ""}>${escapeHtml(profile.label)} · ${escapeHtml(profile.model)}</option>`,
+    )
+    .join("");
+}
+
+function setupSourceLinks(urls = []) {
+  if (!urls.length) return '<span class="source-gap">No linked source</span>';
+  return `<div class="source-chips">${urls.map((url, index) => `<a href="${safeUrl(url)}" target="_blank" rel="noreferrer">Source ${index + 1}</a>`).join("")}</div>`;
+}
+
+function setup() {
+  const draft = state.evaluation.setupDraft;
+  if (draft) return setupReview(draft);
+
+  if (!state.setupQuestions.length) {
+    return `${pageHeading("AI setup · Stage 1", "Clarify before researching", "OpenAI first asks focused questions. It does not select a winner, set final weights or change your evaluation.")}
+      <article class="setup-hero">
+        <div><span class="tag">Manager-controlled</span><h3>${escapeHtml(state.evaluation.objective)}</h3><p>The answers will guide web research for alternatives, criteria, subcriteria, constraints, weight ranges and scoring guidance.</p></div>
+        <div class="setup-control"><label>OpenAI model profile<select id="setup-profile">${modelProfileOptions()}</select></label><button class="btn primary" id="generate-questions">Generate clarification questions</button><small>${state.config.aiEnabled ? "OpenAI is configured. Generating questions may use the API." : "OpenAI is unavailable; a curated clarification checklist will be used."}</small></div>
+      </article>
+      <div class="trust-grid"><article><strong>1 · Clarify</strong><span>Manager supplies the missing context</span></article><article><strong>2 · Research</strong><span>AI proposes source-backed inputs</span></article><article><strong>3 · Approve</strong><span>Nothing enters AHP without review</span></article></div>`;
+  }
+
+  return `${pageHeading("AI setup · Stage 2", "Answer the decision questions", "These answers shape research; they are not used as hidden scores or rankings.")}
+    <form class="card clarification-form" id="clarification-form">
+      ${state.setupQuestions
+        .map(
+          (question) =>
+            `<label>${escapeHtml(question.label)}${question.required ? " *" : ""}<small>${escapeHtml(question.helpText)}</small><textarea data-setup-answer="${escapeHtml(question.id)}" ${question.required ? "required" : ""} maxlength="2000" placeholder="${escapeHtml(question.placeholder)}">${escapeHtml(state.setupAnswers[question.id] || "")}</textarea></label>`,
+        )
+        .join("")}
+      <div class="button-row"><button class="btn secondary" type="button" id="restart-setup">Back</button><button class="btn primary" type="submit">Research and suggest setup</button></div>
+    </form>`;
+}
+
+function setupReview(draft) {
+  const weightOptions = Array.from({ length: 20 }, (_, index) => (index + 1) * 5);
+  const initialTotal = draft.criteria.reduce(
+    (sum, item) => sum + Number(item.suggestedWeight || 0),
+    0,
+  );
+  const modeLabel =
+    draft.mode === "ai-web-research"
+      ? "AI web research complete"
+      : draft.mode === "fallback"
+        ? "Curated fallback"
+        : "Review draft loaded";
+  return `${pageHeading("AI setup · Stage 3", "Review every suggestion", "Accept, reject or edit each item. Applying this review replaces the current starting structure but never calculates a winner.")}
+    <div class="notice ${draft.mode === "ai-web-research" ? "success" : ""}"><strong>${modeLabel}.</strong> ${escapeHtml(draft.warning || "Every suggestion is pending manager approval.")}</div>
+    <article class="card setup-summary"><header><div><span class="tag">Pending manager approval</span><h3>Research summary</h3></div><span class="confidence ${draft.mode === "fallback" ? "low" : "medium"}">${escapeHtml(draft.mode)}</span></header><p>${escapeHtml(draft.summary)}</p>${draft.assumptions?.length ? `<h4>Assumptions to verify</h4><ul>${draft.assumptions.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}</article>
+    <div class="section-title"><h3>Suggested alternatives</h3><span class="tag">Accept or reject</span></div>
+    <div class="grid two">${draft.alternatives
+      .map(
+        (item, index) =>
+          `<article class="card suggestion-card" data-setup-alternative="${index}"><header><label class="approval-toggle"><input type="checkbox" data-accept checked /> Accept</label><span class="confidence ${item.confidence}">${escapeHtml(item.confidence)}</span></header><label>Name<input data-field="name" value="${escapeHtml(item.name)}" maxlength="160" /></label><label>Reference URL<input data-field="website" value="${escapeHtml(item.website || "")}" maxlength="500" /></label><label>Manager notes<textarea data-field="details" maxlength="5000">${escapeHtml(item.details || "")}</textarea></label><details><summary>Why suggested?</summary><p>${escapeHtml(item.rationale)}</p>${setupSourceLinks(item.sourceUrls)}</details></article>`,
+      )
+      .join("")}</div>
+    <div class="section-title"><h3>Suggested criteria and subcriteria</h3><span class="tag" id="review-weight-total">Proposed total ${initialTotal.toFixed(0)}%</span></div>
+    <div class="setup-stack">${draft.criteria
+      .map(
+        (item, index) =>
+          `<article class="card suggestion-card criterion-suggestion" data-setup-criterion="${index}"><header><label class="approval-toggle"><input type="checkbox" data-accept checked /> Accept</label><span class="confidence ${item.confidence}">${escapeHtml(item.confidence)}</span></header><div class="form-row"><label>Criterion or subcriterion<input data-field="name" value="${escapeHtml(item.name)}" maxlength="100" /></label><label>Category<input data-field="category" value="${escapeHtml(item.category)}" maxlength="100" /></label></div><label>Description<input data-field="description" value="${escapeHtml(item.description)}" maxlength="500" /></label><div class="weight-review"><label>Suggested weight<select data-field="suggestedWeight" data-review-weight>${weightOptions.map((weight) => `<option value="${weight}" ${Math.round(item.suggestedWeight / 5) * 5 === weight ? "selected" : ""}>${weight}%</option>`).join("")}</select></label><span>AI range: ${item.minimumWeight}%–${item.maximumWeight}%</span></div><details><summary>Why suggested?</summary><p>${escapeHtml(item.rationale)}</p>${setupSourceLinks(item.sourceUrls)}</details></article>`,
+      )
+      .join("")}</div>
+    <div class="section-title"><h3>Mandatory constraints</h3><span class="tag">Qualification gates</span></div>
+    <div class="setup-stack">${draft.gates
+      .map(
+        (item, index) =>
+          `<article class="card suggestion-card gate-suggestion" data-setup-gate="${index}"><header><label class="approval-toggle"><input type="checkbox" data-accept checked /> Accept</label><label class="required-toggle"><input type="checkbox" data-field="required" ${item.required ? "checked" : ""} /> Required</label></header><label>Constraint<input data-field="name" value="${escapeHtml(item.name)}" maxlength="160" /></label><details><summary>Why suggested?</summary><p>${escapeHtml(item.rationale)}</p>${setupSourceLinks(item.sourceUrls)}</details></article>`,
+      )
+      .join("")}</div>
+    ${draft.scoringGuidance?.length ? `<div class="section-title"><h3>Scoring guidance</h3></div><article class="card guidance-list">${draft.scoringGuidance.map((item) => `<div><strong>${escapeHtml(item.criterionName)}</strong><p>${escapeHtml(item.guidance)}</p></div>`).join("")}</article>` : ""}
+    ${draft.sources?.length ? `<div class="section-title"><h3>Research sources</h3></div><article class="card"><ol class="source-list">${draft.sources.map((source) => `<li><a href="${safeUrl(source.url)}" target="_blank" rel="noreferrer">${escapeHtml(source.title)}</a></li>`).join("")}</ol></article>` : ""}
+    <div class="approval-bar"><div><strong>Manager approval required</strong><span>Accepted inputs will initialize AHP with neutral scores and unconfirmed qualification gates.</span></div><button class="btn primary" id="apply-ai-setup">Apply approved setup</button></div>`;
 }
 
 function criteria() {
@@ -275,10 +361,23 @@ function scoreCard(alternative) {
     .join("")}</article>`;
 }
 
+function calculationReadiness(evaluation) {
+  const blockers = [];
+  if (evaluation.alternatives.length < 2) blockers.push("Add at least two alternatives.");
+  const qualified = evaluation.alternatives.filter((alternative) =>
+    evaluation.gates.every((gate) => !gate.required || alternative.gateResults?.[gate.id] === true),
+  ).length;
+  if (evaluation.alternatives.length >= 2 && qualified < 2) {
+    blockers.push("Confirm that at least two alternatives pass every mandatory constraint.");
+  }
+  return blockers;
+}
+
 function results() {
   const result = state.evaluation.result;
   if (!result) {
-    return `${pageHeading("Decision output", "Turn judgments into a ranking", "Run the deterministic calculation when qualification, comparisons and scoring are ready.")}<div class="empty"><p>No calculation has been run yet.</p><button class="btn primary" id="calculate">Calculate ranking</button></div>`;
+    const blockers = calculationReadiness(state.evaluation);
+    return `${pageHeading("Decision output", "Turn judgments into a ranking", "Run the deterministic calculation when qualification, comparisons and scoring are ready.")}<div class="empty"><p>${blockers.length ? "Complete the quality gates before calculation." : "No calculation has been run yet."}</p>${blockers.length ? `<ul class="blocker-list">${blockers.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}<button class="btn primary" id="calculate" ${blockers.length ? "disabled" : ""}>Calculate ranking</button></div>`;
   }
   const leader = result.results.find((item) => item.qualified);
   return `${pageHeading("Decision output", "A ranking you can explain", "Review weights, consistency, qualification status and sensitivity before making a recommendation.", '<button class="btn primary" id="calculate">Recalculate</button>')}
@@ -351,6 +450,33 @@ function bindPage() {
     scheduleSave();
   });
   document.querySelector("#recommend-template")?.addEventListener("click", recommendCriteria);
+  document.querySelector("#setup-profile")?.addEventListener("change", (event) => {
+    state.setupProfileId = event.target.value;
+  });
+  document.querySelector("#generate-questions")?.addEventListener("click", generateSetupQuestions);
+  document.querySelector("#restart-setup")?.addEventListener("click", () => {
+    state.setupQuestions = [];
+    state.setupAnswers = {};
+    render();
+  });
+  document
+    .querySelector("#clarification-form")
+    ?.addEventListener("submit", generateSetupSuggestions);
+  document.querySelector("#apply-ai-setup")?.addEventListener("click", applyAiSetup);
+  document
+    .querySelectorAll("[data-review-weight], [data-setup-criterion] [data-accept]")
+    .forEach((control) =>
+      control.addEventListener("change", () => {
+        const total = [...document.querySelectorAll("[data-setup-criterion]")]
+          .filter((card) => card.querySelector("[data-accept]").checked)
+          .reduce(
+            (sum, card) => sum + Number(card.querySelector('[data-field="suggestedWeight"]').value),
+            0,
+          );
+        const label = document.querySelector("#review-weight-total");
+        if (label) label.textContent = `Accepted total ${total}%`;
+      }),
+    );
   document.querySelector("#apply-template")?.addEventListener("click", applySelectedTemplate);
   document.querySelector("#template-select")?.addEventListener("change", (event) => {
     state.pendingTemplateId = event.target.value;
@@ -411,6 +537,101 @@ function bindPage() {
     number.addEventListener("change", () => updateScore(number, "number"));
   });
   document.querySelector("#run-research")?.addEventListener("click", runResearch);
+}
+
+async function generateSetupQuestions() {
+  const button = document.querySelector("#generate-questions");
+  button.disabled = true;
+  button.textContent = "Preparing questions…";
+  try {
+    await saveEvaluation();
+    const result = await api(`/api/evaluations/${state.evaluation.id}/setup/questions`, {
+      method: "POST",
+      body: JSON.stringify({ profileId: state.setupProfileId }),
+    });
+    state.setupQuestions = result.questions;
+    render();
+    if (result.warning) toast(result.warning);
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
+    button.textContent = "Generate clarification questions";
+  }
+}
+
+async function generateSetupSuggestions(event) {
+  event.preventDefault();
+  state.setupAnswers = Object.fromEntries(
+    [...document.querySelectorAll("[data-setup-answer]")].map((input) => [
+      input.dataset.setupAnswer,
+      input.value.trim(),
+    ]),
+  );
+  const button = event.target.querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = "Researching alternatives and criteria…";
+  try {
+    const suggestions = await api(`/api/evaluations/${state.evaluation.id}/setup/suggestions`, {
+      method: "POST",
+      body: JSON.stringify({ profileId: state.setupProfileId, answers: state.setupAnswers }),
+    });
+    state.evaluation.setupDraft = suggestions;
+    render();
+    toast("Suggestions are ready and pending your approval.");
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
+    button.textContent = "Research and suggest setup";
+  }
+}
+
+function acceptedSetupItems(selector, mapper) {
+  return [...document.querySelectorAll(selector)]
+    .filter((card) => card.querySelector("[data-accept]").checked)
+    .map(mapper);
+}
+
+async function applyAiSetup() {
+  const alternatives = acceptedSetupItems("[data-setup-alternative]", (card) => ({
+    name: card.querySelector('[data-field="name"]').value.trim(),
+    website: card.querySelector('[data-field="website"]').value.trim(),
+    details: card.querySelector('[data-field="details"]').value.trim(),
+  }));
+  const criteria = acceptedSetupItems("[data-setup-criterion]", (card) => ({
+    name: card.querySelector('[data-field="name"]').value.trim(),
+    category: card.querySelector('[data-field="category"]').value.trim(),
+    description: card.querySelector('[data-field="description"]').value.trim(),
+    suggestedWeight: Number(card.querySelector('[data-field="suggestedWeight"]').value),
+  }));
+  const gates = acceptedSetupItems("[data-setup-gate]", (card) => ({
+    name: card.querySelector('[data-field="name"]').value.trim(),
+    required: card.querySelector('[data-field="required"]').checked,
+  }));
+  if (alternatives.length < 2 || criteria.length < 2) {
+    toast("Approve at least two alternatives and two criteria before applying.");
+    return;
+  }
+  const button = document.querySelector("#apply-ai-setup");
+  button.disabled = true;
+  button.textContent = "Applying approved setup…";
+  try {
+    state.evaluation = await api(`/api/evaluations/${state.evaluation.id}/setup/apply`, {
+      method: "POST",
+      body: JSON.stringify({ alternatives, criteria, gates }),
+    });
+    const summary = state.summaries.find((item) => item.id === state.evaluation.id);
+    if (summary) {
+      summary.status = state.evaluation.status;
+      summary.alternativeCount = state.evaluation.alternatives.length;
+    }
+    state.tab = "criteria";
+    render();
+    toast("Approved inputs applied. Review weights and qualification gates next.");
+  } catch (error) {
+    toast(error.message);
+    button.disabled = false;
+    button.textContent = "Apply approved setup";
+  }
 }
 
 async function recommendCriteria() {

@@ -75,6 +75,19 @@ export function calculatePriorities(matrix) {
 }
 
 export function rankAlternatives(evaluation) {
+  if (!Array.isArray(evaluation.alternatives) || evaluation.alternatives.length < 2) {
+    throw new AhpValidationError("At least two alternatives are required before calculation.");
+  }
+  const qualifiedCount = evaluation.alternatives.filter((alternative) =>
+    (evaluation.gates ?? []).every(
+      (gate) => !gate.required || alternative.gateResults?.[gate.id] === true,
+    ),
+  ).length;
+  if (qualifiedCount < 2) {
+    throw new AhpValidationError(
+      "At least two alternatives must pass all mandatory constraints before calculation.",
+    );
+  }
   const matrix = buildPairwiseMatrix(evaluation.criteria, evaluation.comparisons);
   const priorities = calculatePriorities(matrix);
   const results = evaluation.alternatives
